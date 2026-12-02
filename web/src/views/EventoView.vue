@@ -46,6 +46,12 @@ async function eliminaEvento() {
       <div class="card">
         <h2 class="h2">Com&rsquo;&egrave; andata</h2>
         <div class="head-row"><span>Vendite</span><strong>{{ r.vendite }} ({{ r.pezzi }} pezzi)</strong></div>
+        <div v-if="r.perProdotto.length" class="col sm" style="margin: .25rem 0 .5rem; padding-left: .5rem">
+          <div v-for="p in r.perProdotto" :key="p.nome" class="head-row">
+            <span class="muted grow">{{ p.nome }} &times;{{ p.pezzi }}</span>
+            <span v-if="p.incasso">{{ euro(p.incasso) }}</span>
+          </div>
+        </div>
         <div class="head-row"><span>Incassi</span><strong class="pos">{{ euro(r.incassi) }}</strong></div>
         <div class="head-row"><span>Spese del mercatino</span><strong class="neg">{{ euro(r.spese) }}</strong></div>
         <div class="tot"><span>Risultato</span><strong :class="r.risultato >= 0 ? 'pos' : 'neg'">{{ euro(r.risultato) }}</strong></div>
