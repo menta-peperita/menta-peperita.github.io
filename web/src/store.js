@@ -73,6 +73,17 @@ export async function azioneLeggera(nome, payload) {
   return call(nome, payload, true, { conDati: false })
 }
 
+/** Salva ordine senza riscaricare tutto: unisce ordine, righe e cliente restituiti dal backend. */
+export async function salvaOrdine(payload) {
+  const r = await azioneLeggera('ordine.salva', payload)
+  const oi = db.Ordini.findIndex((x) => x.id === r.ordine.id)
+  if (oi >= 0) db.Ordini.splice(oi, 1, r.ordine); else db.Ordini.push(r.ordine)
+  db.RigheOrdine = db.RigheOrdine.filter((x) => x.ordine_id !== r.ordine.id).concat(r.righe)
+  if (r.cliente) { const ci = db.Clienti.findIndex((x) => x.id === r.cliente.id); if (ci >= 0) db.Clienti.splice(ci, 1, r.cliente); else db.Clienti.push(r.cliente) }
+  salvaCache()
+  return r
+}
+
 export const nomeUtente = (id) => (id === 'cassa' ? 'Cassa' : db.Utenti.find((u) => u.id === id)?.nome || id || '')
 export const nomeProdotto = (id) => db.Prodotti.find((p) => p.id === id)?.nome || ''
 export const fotoUrl = (driveId, w = 600) => (driveId ? 'https://drive.google.com/thumbnail?id=' + driveId + '&sz=w' + w : '')

@@ -21,8 +21,11 @@ async function avanza(o) {
 
 const filtro = ref('aperti')
 const cerca = ref('')
-const match = (k, o) => k === 'tutti' || (k === 'aperti' ? ['lavorazione', 'pronto'].includes(o.stato) : o.stato === k)
-const filtri = computed(() => [['aperti', 'Aperti'], ['pronto', 'Pronti'], ['consegnato', 'Consegnati'], ['tutti', 'Tutti']]
+const match = (k, o) => {
+  if (k === 'nonpagato') return o.stato !== 'annullato' && riepilogoOrdine(o, db).residuo > 0.009
+  return k === 'tutti' || (k === 'aperti' ? ['lavorazione', 'pronto'].includes(o.stato) : o.stato === k)
+}
+const filtri = computed(() => [['aperti', 'Aperti'], ['pronto', 'Pronti'], ['consegnato', 'Consegnati'], ['nonpagato', 'Non pagati'], ['tutti', 'Tutti']]
   .map(([value, l]) => ({ value, label: l + ' \u00b7 ' + db.Ordini.filter((o) => match(value, o)).length })))
 
 const lista = computed(() => {

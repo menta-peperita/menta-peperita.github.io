@@ -6,7 +6,7 @@ export const sezioni = [
   { path: '/prodotti', nome: 'Prodotti', icona: 'prodotti', principale: true },
   { path: '/mercatini', nome: 'Mercatini', icona: 'mercatini', principale: true },
   { path: '/spese', nome: 'Spese', icona: 'spese' },
-  { path: '/statistiche', nome: 'Statistiche', icona: 'statistiche' },
+  { path: '/statistiche', nome: 'Statistiche', icona: 'statistiche', principale: true },
   { path: '/utenti', nome: 'Utenti', icona: 'utenti' },
   { path: '/attivita', nome: 'Attivit\u00e0', icona: 'attivita' },
   { path: '/cassa', nome: 'Cassa', icona: 'cassa' },

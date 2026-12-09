@@ -383,7 +383,12 @@ function salvaOrdine_(p, me) {
       log_(me, 'modifica', 'ordine', id, old.numero);
     }
     scriviRighe_(id, righe);
-    return { id: id };
+    // Restituisce le righe scritte cosi' il client aggiorna in locale senza riscaricare tutto
+    return {
+      id: id, ordine: readById_('Ordini', id),
+      righe: readTable_('RigheOrdine').rows.filter(function (r) { return r.ordine_id === id; }).map(clean_),
+      cliente: clienteId ? readById_('Clienti', clienteId) : null
+    };
   });
 }
 

@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, pronto, azione } from '../store'
+import { db, pronto, salvaOrdine } from '../store'
 import { me } from '../session'
 import { costoProdotto, totaleRighe, euro, oggi, num, r2 } from '../logic/calcoli'
 import { CANALI } from '../stati'
@@ -69,7 +69,7 @@ async function salva() {
   errore.value = ''
   salvando.value = true
   try {
-    const r = await azione('ordine.salva', { ordine: { ...form }, righe: righe.value, cliente: { ...cliente } })
+    const r = await salvaOrdine({ ordine: { ...form }, righe: righe.value, cliente: { ...cliente } })
     notify(id ? 'Ordine aggiornato' : 'Ordine salvato')
     router.replace('/ordini/' + r.id)
   } catch (e) { errore.value = e.message; notify(e.message, 'err') } finally { salvando.value = false }
