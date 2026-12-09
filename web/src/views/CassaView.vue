@@ -14,7 +14,7 @@ const c = computed(() => calcolaCassa(db))
 const conti = computed(() => contiPersone(db))
 const inGiro = computed(() => conti.value.reduce((t, p) => t + Math.abs(p.netto), 0))
 const aperto = ref('')
-const TIPI = { INCASSO: 'Incasso', VERSAMENTO: 'Versato in cassa', RIMBORSO: 'Rimborso spesa', PRELIEVO: 'Prelievo utili' }
+const TIPI = { INCASSO: 'Incasso', VERSAMENTO: 'Versato in cassa', RIMBORSO: 'Rimborso spesa', PRELIEVO: 'Prelievo utili', CONSEGNA: 'Consegna a terzi' }
 const chi = ref('')
 const tipo = ref('')
 const nomiMov = computed(() => {
@@ -26,7 +26,7 @@ const filtrati = computed(() => db.Movimenti
   .sort((a, b) => String(b.data).localeCompare(String(a.data)) || String(b.id).localeCompare(String(a.id), 'it', { numeric: true })))
 const movimenti = computed(() => filtrati.value.slice(0, 150))
 const sommaFiltrati = computed(() => filtrati.value.reduce((t, m) => t + Number(m.importo || 0), 0))
-const effetto = (m) => (m.tipo === 'VERSAMENTO' || (m.tipo === 'INCASSO' && m.utente_id === 'cassa') ? 'in' : m.tipo === 'INCASSO' ? '' : 'out')
+const effetto = (m) => (m.tipo === 'CONSEGNA' ? (m.utente_id === 'cassa' ? 'out' : '') : m.tipo === 'VERSAMENTO' || (m.tipo === 'INCASSO' && m.utente_id === 'cassa') ? 'in' : m.tipo === 'INCASSO' ? '' : 'out')
 const numeroOrdine = (id) => db.Ordini.find((o) => o.id === id)?.numero || ''
 
 /** Descrizione leggibile di un movimento: a cosa si riferisce. */
@@ -45,6 +45,7 @@ function descrizione(m) {
   }
   if (m.tipo === 'VERSAMENTO') return nomeUtente(m.utente_id) + ' ha messo in cassa i soldi incassati'
   if (m.tipo === 'PRELIEVO') return 'Soldi presi dalla cassa da ' + nomeUtente(m.utente_id)
+  if (m.tipo === 'CONSEGNA') return nomeUtente(m.utente_id) + ' ha consegnato i soldi a ' + nomeUtente(m.terzo)
   if (m.tipo === 'INCASSO') return m.evento_id ? 'Incasso al ' + (db.Eventi.find((e) => e.id === m.evento_id)?.nome || 'mercatino') : 'Incasso senza ordine'
   return ''
 }
@@ -70,9 +71,9 @@ async function pareggia(p) {
   } catch (e) { notify(e.message, 'err') }
 }
 
-const mf = reactive({ aperto: false, tipo: 'VERSAMENTO', utente_id: '', importo: '', metodo: 'contanti', data: oggi(), note: '' })
-function apri(tipo, utenteId, importo) {
-  Object.assign(mf, { aperto: true, tipo, utente_id: utenteId || me.value.id, importo: importo || '', metodo: 'contanti', data: oggi(), note: '' })
+const mf = reactive({ aperto: false, tipo: 'VERSAMENTO', utente_id: '', importo: '', metodo: 'contanti', data: oggi(), note: '', terzo: '' })
+function apri(tipo, utenteId, importo, terzo) {
+  Object.assign(mf, { aperto: true, tipo, utente_id: utenteId || me.value.id, importo: importo || '', metodo: 'contanti', data: oggi(), note: '', terzo: terzo || '' })
 }
 async function salvaMov() {
   try {
@@ -104,6 +105,17 @@ async function eliminaMov(m) {
         <span>Saldo cassa comune</span>
         <strong class="huge">{{ euro(c.cassa) }}</strong>
         <small>Calcolato da incassi, versamenti, spese e rimborsi registrati.</small>
+        <small v-if="c.terzi.length">Contanti in cassa {{ euro(c.cassaFisica) }}, di cui {{ euro(c.cassaFisica - c.cassa) }} da dare ad altri.</small>
+      </div>
+
+      <div v-if="c.terzi.length" class="card">
+        <h2 class="h2">Soldi di altri</h2>
+        <div v-for="t in c.terzi" :key="t.id" class="head-row">
+          <span>{{ nomeUtente(t.id) }} <small class="muted">venduto {{ euro(t.venduto) }} &middot; consegnato {{ euro(t.consegnato) }}</small></span>
+          <span class="row"><strong :class="t.dovuto > 0 ? 'neg' : ''">{{ euro(t.dovuto) }}</strong>
+            <button v-if="t.dovuto > 0" class="btn ghost" @click="apri('CONSEGNA', 'cassa', t.dovuto, t.id)">Consegna</button></span>
+        </div>
+        <small class="muted">Non entrano nel saldo di Menta Peperita. Se qualcuno tiene ancora questi soldi in mano, il saldo cassa risulta pi&ugrave; basso finch&eacute; non li versa.</small>
       </div>
 
       <div class="card">
@@ -167,13 +179,16 @@ async function eliminaMov(m) {
 
     <Sheet :open="mf.aperto" titolo="Nuovo movimento" @close="mf.aperto = false">
       <fieldset class="field"><legend>Tipo</legend>
-        <Seg v-model="mf.tipo" :opzioni="[{ value: 'VERSAMENTO', label: 'Versamento in cassa' }, { value: 'PRELIEVO', label: 'Prelievo utili' }, { value: 'INCASSO', label: 'Incasso senza ordine' }]" wrap />
+        <Seg v-model="mf.tipo" :opzioni="[{ value: 'VERSAMENTO', label: 'Versamento in cassa' }, { value: 'PRELIEVO', label: 'Prelievo utili' }, { value: 'INCASSO', label: 'Incasso senza ordine' }, { value: 'CONSEGNA', label: 'Consegna a terzi' }]" wrap />
       </fieldset>
-      <label class="field"><span>{{ mf.tipo === 'VERSAMENTO' ? 'Chi versa' : mf.tipo === 'PRELIEVO' ? 'Chi riceve' : 'Chi ha ricevuto i soldi' }}</span>
+      <label class="field"><span>{{ mf.tipo === 'VERSAMENTO' ? 'Chi versa' : mf.tipo === 'PRELIEVO' ? 'Chi riceve' : mf.tipo === 'CONSEGNA' ? 'Chi consegna i soldi' : 'Chi ha ricevuto i soldi' }}</span>
         <select v-model="mf.utente_id">
-          <option v-if="mf.tipo === 'INCASSO'" value="cassa">Cassa comune</option>
+          <option v-if="mf.tipo === 'INCASSO' || mf.tipo === 'CONSEGNA'" value="cassa">Cassa comune</option>
           <option v-for="p in persone" :key="p.value" :value="p.value">{{ p.label }}</option>
         </select>
+      </label>
+      <label v-if="mf.tipo === 'CONSEGNA'" class="field"><span>A chi li consegni</span>
+        <select v-model="mf.terzo"><option value="" disabled>Scegli</option><option v-for="p in persone" :key="p.value" :value="p.value">{{ p.label }}</option></select>
       </label>
       <div class="grid2">
         <label class="field"><span>Importo &euro;</span><input v-model="mf.importo" type="text" inputmode="decimal"></label>
@@ -181,7 +196,7 @@ async function eliminaMov(m) {
       </div>
       <fieldset class="field"><legend>Metodo</legend><Seg v-model="mf.metodo" :opzioni="METODI" wrap /></fieldset>
       <label class="field"><span>Note</span><input v-model="mf.note" type="text"></label>
-      <button class="btn full" :disabled="!mf.importo || !mf.utente_id" @click="salvaMov">Salva</button>
+      <button class="btn full" :disabled="!mf.importo || !mf.utente_id || (mf.tipo === 'CONSEGNA' && !mf.terzo)" @click="salvaMov">Salva</button>
     </Sheet>
   </section>
 </template>

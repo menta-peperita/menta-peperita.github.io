@@ -28,7 +28,7 @@ const sconto = computed(() => { const tf = num(form.totale_finale); return tf !=
 
 function nuovaRiga() {
   const p = prodottiAttivi.value[0]
-  return { prodotto_id: p?.id || '', variante_id: '', descrizione: '', note: '', quantita: 1, prezzo_unitario: p ? (num(p.prezzo) ?? '') : '', costo_unitario: p ? costoProdotto(p.id, db).costo : '' }
+  return { prodotto_id: p?.id || '', variante_id: '', descrizione: '', note: '', quantita: 1, prezzo_unitario: p ? (num(p.prezzo) ?? '') : '', costo_unitario: p ? costoProdotto(p.id, db).costo : '', proprietario: p?.proprietario || '' }
 }
 
 function aggiornaPrezzo(r) {
@@ -37,6 +37,7 @@ function aggiornaPrezzo(r) {
   const base = num(p?.prezzo)
   r.prezzo_unitario = base == null ? '' : base + (num(v?.sovrapprezzo) || 0)
   r.costo_unitario = p ? costoProdotto(p.id, db).costo : ''
+  r.proprietario = p?.proprietario || ''
 }
 
 function cambiaProdotto(r) { r.variante_id = ''; if (r.prodotto_id) r.descrizione = ''; aggiornaPrezzo(r) }
@@ -56,7 +57,7 @@ function inizializza() {
     else Object.assign(form, { canale: src.canale, note: src.note || '' })
     const c = db.Clienti.find((x) => x.id === src.cliente_id)
     if (c) Object.assign(cliente, { id: c.id, nome: c.nome, instagram: c.instagram || '', telefono: c.telefono || '' })
-    righe.value = db.RigheOrdine.filter((r) => r.ordine_id === srcId).map((r) => ({ prodotto_id: r.prodotto_id, variante_id: r.variante_id || '', descrizione: r.descrizione || '', quantita: r.quantita, prezzo_unitario: r.prezzo_unitario, costo_unitario: r.costo_unitario, note: r.note || '' }))
+    righe.value = db.RigheOrdine.filter((r) => r.ordine_id === srcId).map((r) => ({ prodotto_id: r.prodotto_id, variante_id: r.variante_id || '', descrizione: r.descrizione || '', quantita: r.quantita, prezzo_unitario: r.prezzo_unitario, costo_unitario: r.costo_unitario, note: r.note || '', proprietario: r.proprietario || '' }))
   }
   if (!righe.value.length) righe.value = [nuovaRiga()]
   if (!id && !form.assegnato_a) form.assegnato_a = ''

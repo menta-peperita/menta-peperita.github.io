@@ -113,3 +113,16 @@ test('sessione valida solo prima della scadenza', () => {
   assert.ok(!ctx.sessioneValida({ scade_il: '2026-11-01T00:00:00.000Z' }, now))
   assert.ok(!ctx.sessioneValida(undefined, now))
 })
+test('quotaPerProprietario: somma solo le righe di terzi', () => {
+  const q = plain(ctx.quotaPerProprietario([
+    { quantita: 2, prezzo_unitario: 5, proprietario: 'u3' },
+    { quantita: 1, prezzo_unitario: 7.5, proprietario: 'u3' },
+    { quantita: 1, prezzo_unitario: 4 },
+    { quantita: 3, prezzo_unitario: 2, proprietario: 'u4' }
+  ]))
+  assert.deepEqual(q, { u3: 17.5, u4: 6 })
+  assert.deepEqual(plain(ctx.quotaPerProprietario([])), {})
+})
+test('utente con prodotti/consegne intestati non si elimina', () => {
+  assert.equal(ctx.countUserRefs('u3', { RigheOrdine: [{ proprietario: 'u3' }], Movimenti: [{ terzo: 'u3' }] }), 2)
+})

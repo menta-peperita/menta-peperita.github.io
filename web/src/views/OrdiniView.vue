@@ -1,11 +1,21 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { db, pronto, nomeProdotto, nomeUtente } from '../store'
+import { db, pronto, azione, nomeProdotto, nomeUtente } from '../store'
 import { riepilogoOrdine, euro, fmtData, oggi } from '../logic/calcoli'
 import { STATI, PAGAMENTI } from '../stati'
+import { notify } from '../toast'
 import Seg from '../components/Seg.vue'
 import Vuoto from '../components/Vuoto.vue'
 import Icona from '../components/Icona.vue'
+
+const avanzando = ref('')
+// Da lavorazione a pronto, da pronto a consegnato: un tap dalla lista, senza aprire l'ordine.
+async function avanza(o) {
+  const next = o.stato === 'lavorazione' ? 'pronto' : 'consegnato'
+  avanzando.value = o.id
+  try { await azione('ordine.stato', { id: o.id, stato: next }); notify('Stato: ' + STATI[next].label) }
+  catch (e) { notify(e.message, 'err') } finally { avanzando.value = '' }
+}
 
 const filtro = ref('aperti')
 const cerca = ref('')
@@ -71,6 +81,9 @@ const totali = computed(() => lista.value.reduce((t, o) => ({ n: t.n + 1, totale
             <template v-if="o.assegnato_a"> &middot; lo fa {{ nomeUtente(o.assegnato_a) }}</template>
           </small>
         </RouterLink>
+        <button v-if="['lavorazione', 'pronto'].includes(o.stato)" type="button" class="btn ghost full avanza-stato" :disabled="avanzando === o.id" @click="avanza(o)">
+          {{ o.stato === 'lavorazione' ? 'Segna pronto' : 'Segna consegnato' }}
+        </button>
       </li>
     </TransitionGroup>
   </section>

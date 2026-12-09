@@ -52,25 +52,60 @@ export function riepilogoOrdine(o, db) {
   return { righe, totale, definito, incassato, residuo, pagamento, sommaRighe: somma.totale, totaleFinale: tf != null }
 }
 
-/** Cassa comune e conti per persona. utente_id 'cassa' = soldi entrati direttamente in cassa. */
+/** Valore delle righe di un ordine intestate a terzi: { idProprietario: importo }. */
+export function valoreTerzi(ordineId, db) {
+  const out = {}
+  for (const r of righeDi(ordineId, db)) {
+    if (!r.proprietario) continue
+    out[r.proprietario] = (out[r.proprietario] || 0) + (num(r.prezzo_unitario) || 0) * Number(r.quantita || 0)
+  }
+  return out
+}
+
+/** Quota di un incasso che spetta a terzi, in proporzione al valore delle righe. */
+export function quotaTerzi(importo, ordineId, db) {
+  const tot = totaleRighe(righeDi(ordineId, db)).totale
+  const out = {}
+  if (!tot) return out
+  for (const [id, v] of Object.entries(valoreTerzi(ordineId, db))) out[id] = (Number(importo) * v) / tot
+  return out
+}
+
+/**
+ * Cassa comune e conti per persona. utente_id 'cassa' = soldi entrati direttamente in cassa.
+ * Le vendite di terzi (righe con proprietario) non sono di Menta Peperita: restano un debito
+ * (terzi[].dovuto = venduto - consegnato) e sono tolte da `cassa`; `cassaFisica` e' il contante reale.
+ */
 export function calcolaCassa(db) {
   const persone = {}
+  const terzi = {}
   const P = (id) => (persone[id] ||= { id, inMano: 0, credito: 0 })
+  const T = (id) => (terzi[id] ||= { id, venduto: 0, consegnato: 0 })
   let cassa = 0
   for (const m of db.Movimenti) {
     const imp = Number(m.importo || 0)
-    if (m.tipo === 'INCASSO') { if (m.utente_id === 'cassa') cassa += imp; else P(m.utente_id).inMano += imp }
+    if (m.tipo === 'INCASSO') {
+      if (m.utente_id === 'cassa') cassa += imp; else P(m.utente_id).inMano += imp
+      if (m.ordine_id) for (const [id, q] of Object.entries(quotaTerzi(imp, m.ordine_id, db))) T(id).venduto += q
+    }
     else if (m.tipo === 'VERSAMENTO') { cassa += imp; P(m.utente_id).inMano -= imp }
     else if (m.tipo === 'RIMBORSO') { cassa -= imp; P(m.utente_id).credito -= imp }
     else if (m.tipo === 'PRELIEVO') cassa -= imp
+    else if (m.tipo === 'CONSEGNA') {
+      if (m.utente_id === 'cassa') cassa -= imp; else P(m.utente_id).inMano -= imp
+      if (m.terzo) T(m.terzo).consegnato += imp
+    }
   }
   for (const s of db.Spese) {
     const c = Number(s.costo || 0)
     if (s.pagato_da === 'cassa') cassa -= c
     else if (s.pagato_da) P(s.pagato_da).credito += c
   }
+  const elenco = Object.values(terzi).map((t) => ({ id: t.id, venduto: r2(t.venduto), consegnato: r2(t.consegnato), dovuto: r2(t.venduto - t.consegnato) }))
   return {
-    cassa: r2(cassa),
+    cassaFisica: r2(cassa),
+    cassa: r2(cassa - elenco.reduce((s, t) => s + t.dovuto, 0)),
+    terzi: elenco.filter((t) => t.venduto || t.consegnato),
     persone: Object.values(persone).map((p) => ({ ...p, inMano: r2(p.inMano), credito: r2(p.credito) })).filter((p) => p.inMano || p.credito)
   }
 }
@@ -105,9 +140,12 @@ export function statistiche(db, da, a) {
       vOrdine += (num(r.prezzo_unitario) || 0) * q
       costiMateriali += (num(r.costo_unitario) || 0) * q
     }
-    venduto += num(o.totale_finale) ?? vOrdine
+    const vTerzi = Object.values(valoreTerzi(o.id, db)).reduce((s, v) => s + v, 0)
+    venduto += (num(o.totale_finale) ?? vOrdine) - vTerzi
   }
-  const incassato = db.Movimenti.filter((m) => m.tipo === 'INCASSO' && inP(m.data)).reduce((s, m) => s + Number(m.importo || 0), 0)
+  // Solo la parte di Menta Peperita: la quota dei terzi non e' un incasso nostro
+  const incassato = db.Movimenti.filter((m) => m.tipo === 'INCASSO' && inP(m.data))
+    .reduce((s, m) => s + Number(m.importo || 0) - (m.ordine_id ? Object.values(quotaTerzi(m.importo, m.ordine_id, db)).reduce((a, b) => a + b, 0) : 0), 0)
   const spese = db.Spese.filter((s) => inP(s.data)).reduce((t, s) => t + Number(s.costo || 0), 0)
   const daIncassare = db.Ordini.filter((o) => o.stato !== 'annullato').reduce((t, o) => t + riepilogoOrdine(o, db).residuo, 0)
   const ord = (o) => Object.entries(o).sort((x, y) => y[1] - x[1]).map(([nome, n]) => ({ nome, n }))

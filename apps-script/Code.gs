@@ -3,7 +3,7 @@ var VERSION = '1.0.0';
 var TZ = 'Europe/Rome';
 var RUOLI = ['Titolare', 'Aiuto'];
 var STATI_ORDINE = ['lavorazione', 'pronto', 'consegnato', 'annullato'];
-var TIPI_MOVIMENTO = ['INCASSO', 'VERSAMENTO', 'RIMBORSO', 'PRELIEVO'];
+var TIPI_MOVIMENTO = ['INCASSO', 'VERSAMENTO', 'RIMBORSO', 'PRELIEVO', 'CONSEGNA'];
 var DATE_COLS = ['data', 'consegna_entro'];
 
 /** Schema: un foglio per tabella, riga 1 = intestazioni. setup() aggiunge solo cio' che manca. */
@@ -13,14 +13,14 @@ var SCHEMA = {
   Attivita: ['id', 'quando', 'utente_id', 'azione', 'entita', 'entita_id', 'dettaglio'],
   Contatori: ['nome', 'valore'],
   Impostazioni: ['chiave', 'valore'],
-  Prodotti: ['id', 'nome', 'descrizione', 'prezzo', 'tempo_min', 'foto_id', 'pubblico', 'attivo', 'creato_il', 'creato_da'],
+  Prodotti: ['id', 'nome', 'descrizione', 'prezzo', 'tempo_min', 'foto_id', 'pubblico', 'attivo', 'creato_il', 'creato_da', 'proprietario'],
   Varianti: ['id', 'prodotto_id', 'gruppo', 'nome', 'sovrapprezzo', 'attivo'],
   Materiali: ['id', 'nome', 'unita', 'costo_unitario', 'scorta', 'soglia_minima', 'attivo'],
   ProdottiMateriali: ['id', 'prodotto_id', 'materiale_id', 'quantita'],
   Clienti: ['id', 'nome', 'instagram', 'telefono', 'note', 'creato_il', 'creato_da'],
   Ordini: ['id', 'numero', 'data', 'cliente_id', 'canale', 'stato', 'consegna_entro', 'assegnato_a', 'note', 'evento_id', 'consegnato_il', 'tempo_min', 'totale_finale', 'creato_il', 'creato_da'],
-  RigheOrdine: ['id', 'ordine_id', 'prodotto_id', 'variante_id', 'descrizione', 'quantita', 'prezzo_unitario', 'costo_unitario', 'note'],
-  Movimenti: ['id', 'data', 'tipo', 'importo', 'metodo', 'utente_id', 'ordine_id', 'spesa_id', 'evento_id', 'note', 'creato_il', 'creato_da'],
+  RigheOrdine: ['id', 'ordine_id', 'prodotto_id', 'variante_id', 'descrizione', 'quantita', 'prezzo_unitario', 'costo_unitario', 'note', 'proprietario'],
+  Movimenti: ['id', 'data', 'tipo', 'importo', 'metodo', 'utente_id', 'ordine_id', 'spesa_id', 'evento_id', 'note', 'creato_il', 'creato_da', 'terzo'],
   Spese: ['id', 'data', 'descrizione', 'negozio', 'quantita', 'costo', 'pagato_da', 'stato_rimborso', 'evento_id', 'materiale_id', 'note', 'creato_il', 'creato_da'],
   Eventi: ['id', 'nome', 'luogo', 'data', 'checklist', 'note', 'creato_il', 'creato_da'],
   Foto: ['id', 'ordine_id', 'prodotto_id', 'drive_id', 'creato_il', 'creato_da'],
@@ -29,14 +29,14 @@ var SCHEMA = {
 
 /** Entita' salvabili con le azioni generiche. Tipi: testo, num, bool, data; "!" = obbligatorio. */
 var ENTITA = {
-  prodotto: { tab: 'Prodotti', pre: 'p', ref: 'prodotto_id', campi: { nome: 'testo!', descrizione: 'testo', prezzo: 'num', tempo_min: 'num', foto_id: 'testo', pubblico: 'bool', attivo: 'bool' }, def: { attivo: true, pubblico: true } },
+  prodotto: { tab: 'Prodotti', pre: 'p', ref: 'prodotto_id', campi: { nome: 'testo!', descrizione: 'testo', prezzo: 'num', tempo_min: 'num', foto_id: 'testo', pubblico: 'bool', attivo: 'bool', proprietario: 'testo' }, def: { attivo: true, pubblico: true } },
   variante: { tab: 'Varianti', pre: 'v', ref: 'variante_id', campi: { prodotto_id: 'testo!', gruppo: 'testo', nome: 'testo!', sovrapprezzo: 'num', attivo: 'bool' }, def: { attivo: true } },
   materiale: { tab: 'Materiali', pre: 'm', ref: 'materiale_id', campi: { nome: 'testo!', unita: 'testo', costo_unitario: 'num', scorta: 'num', soglia_minima: 'num', attivo: 'bool' }, def: { attivo: true } },
   prodmat: { tab: 'ProdottiMateriali', pre: 'pm', campi: { prodotto_id: 'testo!', materiale_id: 'testo!', quantita: 'num!' } },
   cliente: { tab: 'Clienti', pre: 'c', ref: 'cliente_id', campi: { nome: 'testo!', instagram: 'testo', telefono: 'testo', note: 'testo' } },
   evento: { tab: 'Eventi', pre: 'e', ref: 'evento_id', campi: { nome: 'testo!', luogo: 'testo', data: 'data', checklist: 'testo', note: 'testo' } },
   spesa: { tab: 'Spese', pre: 's', ref: 'spesa_id', campi: { data: 'data!', descrizione: 'testo!', negozio: 'testo', quantita: 'num', costo: 'num!', pagato_da: 'testo!', stato_rimborso: 'testo', evento_id: 'testo', materiale_id: 'testo', note: 'testo' } },
-  movimento: { tab: 'Movimenti', pre: 'mv', campi: { data: 'data!', tipo: 'testo!', importo: 'num!', metodo: 'testo', utente_id: 'testo!', ordine_id: 'testo', spesa_id: 'testo', evento_id: 'testo', note: 'testo' } },
+  movimento: { tab: 'Movimenti', pre: 'mv', campi: { data: 'data!', tipo: 'testo!', importo: 'num!', metodo: 'testo', utente_id: 'testo!', ordine_id: 'testo', spesa_id: 'testo', evento_id: 'testo', note: 'testo', terzo: 'testo' } },
   dacomprare: { tab: 'DaComprare', pre: 'dc', campi: { descrizione: 'testo!', materiale_id: 'testo', quantita: 'num', negozio: 'testo', fatto: 'bool' }, def: { fatto: false }, aiutoElimina: true }
 };
 
@@ -102,7 +102,7 @@ function describeChanges(oldObj, newObj, fields) {
     .join(', ');
 }
 
-var USER_REF_COLS = ['utente_id', 'creato_da', 'assegnato_a', 'pagato_da'];
+var USER_REF_COLS = ['utente_id', 'creato_da', 'assegnato_a', 'pagato_da', 'proprietario', 'terzo'];
 
 function countUserRefs(userId, tables) {
   var n = 0;
@@ -146,6 +146,16 @@ function validateRighe(righe) {
   return '';
 }
 
+/** Importo per proprietario (solo righe di terzi) di un elenco di righe: { idUtente: importo }. */
+function quotaPerProprietario(righe) {
+  var out = {};
+  (righe || []).forEach(function (r) {
+    if (!r.proprietario) return;
+    out[r.proprietario] = round2((out[r.proprietario] || 0) + Number(r.quantita) * Number(r.prezzo_unitario || 0));
+  });
+  return out;
+}
+
 // ================= HTTP =================
 
 var PUBLIC_ACTIONS = {
@@ -177,6 +187,7 @@ var ACTIONS = {
   'ordine.elimina': function (p, me) { return eliminaOrdine_(p, me); },
   'ordine.tempo': function (p, me) { return tempoOrdine_(p, me); },
   'banco.vendita': function (p, me) { return venditaBanco_(p, me); },
+  'banco.annulla': function (p, me) { return annullaBanco_(p, me); },
   'spesa.rimborsa': function (p, me) { return rimborsaSpesa_(p, me); },
   'conti.pareggia': function (p, me) { return pareggia_(p, me); },
   'foto.carica': function (p, me) { return caricaFoto_(p, me); },
@@ -278,6 +289,7 @@ function salvaGenerico_(entita, dati, me) {
   var def = ENTITA[entita];
   if (!def) throw apiError_('VALIDATION', 'Tipo di dato sconosciuto: ' + entita);
   if (entita === 'movimento' && TIPI_MOVIMENTO.indexOf(dati.tipo) < 0) throw apiError_('VALIDATION', 'Tipo movimento non valido');
+  if (entita === 'movimento' && dati.tipo === 'CONSEGNA' && !dati.terzo) throw apiError_('VALIDATION', 'Indica a chi consegni i soldi');
   return withLock_(function () {
     var isNew = !dati.id;
     var c = coerce(def.campi, dati, isNew);
@@ -401,7 +413,7 @@ function scriviRighe_(ordineId, righe) {
       descrizione: String(r.descrizione || '').trim(), quantita: Number(r.quantita),
       prezzo_unitario: r.prezzo_unitario === '' || r.prezzo_unitario == null ? '' : round2(r.prezzo_unitario),
       costo_unitario: r.costo_unitario === '' || r.costo_unitario == null ? '' : round2(r.costo_unitario),
-      note: String(r.note || '').trim().slice(0, 500)
+      note: String(r.note || '').trim().slice(0, 500), proprietario: r.proprietario || ''
     };
     return h.map(function (k) { return o[k] === undefined ? '' : o[k]; });
   });
@@ -447,18 +459,41 @@ function eliminaOrdine_(p, me) {
   });
 }
 
+/** Vendita al banco. incassato_da: 'cassa' (default: chi registra) o id utente che tiene i soldi. */
 function venditaBanco_(p, me) {
   var err = validateRighe(p.righe);
   if (err) throw apiError_('VALIDATION', err);
   var tot = round2(p.righe.reduce(function (s, r) { return s + Number(r.quantita) * Number(r.prezzo_unitario || 0); }, 0));
+  var quote = quotaPerProprietario(p.righe);
+  var holder = p.incassato_da || me.id;
   return withLock_(function () {
+    var utenti = readTable_('Utenti').rows.map(function (u) { return u.id; });
+    if (holder !== 'cassa' && utenti.indexOf(holder) < 0) throw apiError_('VALIDATION', 'Persona che incassa non valida');
+    Object.keys(quote).forEach(function (u) { if (utenti.indexOf(u) < 0) throw apiError_('VALIDATION', 'Proprietario non valido'); });
     var id = nextId_('o', 'Ordini');
     var numero = numeroOrdine(nextCounter_('numero_ordine', function () { return maxSuffix('MP-', readTable_('Ordini').rows, 'numero'); }));
     appendRow_('Ordini', { id: id, numero: numero, data: oggi_(), canale: 'Mercatino', stato: 'consegnato', consegnato_il: oggi_(), evento_id: p.evento_id || '', note: 'Vendita al banco', creato_il: new Date(), creato_da: me.id });
     scriviRighe_(id, p.righe);
-    if (tot > 0) appendRow_('Movimenti', { id: nextId_('mv', 'Movimenti'), data: oggi_(), tipo: 'INCASSO', importo: tot, metodo: p.metodo || 'contanti', utente_id: me.id, ordine_id: id, evento_id: p.evento_id || '', creato_il: new Date(), creato_da: me.id });
-    log_(me, 'crea', 'vendita', id, numero + ' \u00b7 ' + fmtVal(tot) + ' \u20ac ' + (p.metodo || ''));
+    if (tot > 0) appendRow_('Movimenti', { id: nextId_('mv', 'Movimenti'), data: oggi_(), tipo: 'INCASSO', importo: tot, metodo: p.metodo || 'contanti', utente_id: holder, ordine_id: id, evento_id: p.evento_id || '', creato_il: new Date(), creato_da: me.id });
+    if (isTrue(p.consegnato)) Object.keys(quote).forEach(function (u) {
+      if (quote[u] > 0) appendRow_('Movimenti', { id: nextId_('mv', 'Movimenti'), data: oggi_(), tipo: 'CONSEGNA', importo: quote[u], metodo: 'contanti', utente_id: holder, terzo: u, ordine_id: id, evento_id: p.evento_id || '', note: 'Consegnato alla vendita', creato_il: new Date(), creato_da: me.id });
+    });
+    log_(me, 'crea', 'vendita', id, numero + ' \u00b7 ' + fmtVal(tot) + ' \u20ac ' + (p.metodo || '') + ' \u00b7 incassa ' + holder);
     return { id: id, numero: numero, totale: tot };
+  });
+}
+
+/** Annulla una vendita al banco: ordine 'annullato' e via i suoi movimenti (incasso/consegna). */
+function annullaBanco_(p, me) {
+  return withLock_(function () {
+    var o = readTable_('Ordini').rows.filter(function (r) { return r.id === p.id; })[0];
+    if (!o) throw apiError_('NOT_FOUND', 'Vendita non trovata');
+    if (o.note !== 'Vendita al banco') throw apiError_('VALIDATION', 'Si possono annullare solo le vendite al banco');
+    if (o.stato === 'annullato') throw apiError_('VALIDATION', 'Vendita gi\u00e0 annullata');
+    updateRow_('Ordini', o._row, { stato: 'annullato' });
+    deleteRows_('Movimenti', function (r) { return r.ordine_id === o.id; });
+    log_(me, 'modifica', 'vendita', o.id, o.numero + ' \u00b7 annullata');
+    return { id: o.id };
   });
 }
 

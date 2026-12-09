@@ -1,13 +1,14 @@
 <script setup>
 import { ref, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, pronto, salva, elimina } from '../store'
+import { db, pronto, salva, elimina, nomeUtente } from '../store'
 import { me } from '../session'
 import { euro, fmtData } from '../logic/calcoli'
 import { checklistDi, riepilogoEvento } from '../eventi'
 import { notify } from '../toast'
 import Sheet from '../components/Sheet.vue'
 import Icona from '../components/Icona.vue'
+import VenditeEvento from '../components/VenditeEvento.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -52,11 +53,13 @@ async function eliminaEvento() {
             <span v-if="p.incasso">{{ euro(p.incasso) }}</span>
           </div>
         </div>
-        <div class="head-row"><span>Incassi</span><strong class="pos">{{ euro(r.incassi) }}</strong></div>
+        <div v-for="t in r.terzi" :key="t.utente" class="head-row"><span class="muted">Incassati per conto di {{ nomeUtente(t.utente) }} (non nostri)</span><span>{{ euro(t.importo) }}</span></div>
+        <div class="head-row"><span>Incassi Menta Peperita</span><strong class="pos">{{ euro(r.incassi) }}</strong></div>
         <div class="head-row"><span>Spese del mercatino</span><strong class="neg">{{ euro(r.spese) }}</strong></div>
         <div class="tot"><span>Risultato</span><strong :class="r.risultato >= 0 ? 'pos' : 'neg'">{{ euro(r.risultato) }}</strong></div>
         <small class="muted">Le spese si collegano al mercatino dalla sezione Spese.</small>
       </div>
+      <VenditeEvento :evento-id="id" />
       <div class="card">
         <h2 class="h2">Cosa portare &middot; {{ lista.filter((x) => x.ok).length }}/{{ lista.length }}</h2>
         <TransitionGroup name="list" tag="div" class="col sm">

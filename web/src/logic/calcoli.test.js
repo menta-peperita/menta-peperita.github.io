@@ -120,3 +120,30 @@ test('conti per persona: netto e spese aperte', () => {
   const conti = c.contiPersone(db)
   assert.deepEqual(conti.map((p) => [p.id, p.netto, p.speseAperte.length]), [['u1', -35, 1], ['u2', 5, 0]])
 })
+function conTerzi() {
+  const db = base()
+  db.RigheOrdine.push({ ordine_id: 'o5', prodotto_id: '', quantita: 1, prezzo_unitario: 10, proprietario: 'u3' }, { ordine_id: 'o5', prodotto_id: 'p1', quantita: 1, prezzo_unitario: 10 })
+  db.Ordini.push({ id: 'o5', data: '2026-11-03', stato: 'consegnato', canale: 'Mercatino' })
+  db.Movimenti.push({ tipo: 'INCASSO', importo: 20, utente_id: 'cassa', ordine_id: 'o5', data: '2026-11-03' })
+  return db
+}
+test('terzi: incasso in cassa fisica ma quota di terzi e dovuta, non cassa MP', () => {
+  const r = c.calcolaCassa(conTerzi())
+  assert.equal(r.cassaFisica, 27)
+  assert.deepEqual(r.terzi, [{ id: 'u3', venduto: 10, consegnato: 0, dovuto: 10 }])
+  assert.equal(r.cassa, 17)
+})
+test('CONSEGNA azzera il dovuto e scala la cassa fisica o le mani', () => {
+  const db = conTerzi()
+  db.Movimenti.push({ tipo: 'CONSEGNA', importo: 10, utente_id: 'cassa', terzo: 'u3' })
+  let r = c.calcolaCassa(db)
+  assert.deepEqual([r.cassaFisica, r.cassa, r.terzi[0].dovuto], [17, 17, 0])
+  db.Movimenti[db.Movimenti.length - 1].utente_id = 'u2'
+  r = c.calcolaCassa(db)
+  assert.deepEqual([r.cassaFisica, r.cassa, r.persone.find((p) => p.id === 'u2').inMano], [27, 27, -5])
+})
+test('statistiche escludono la quota di terzi', () => {
+  const s = c.statistiche(conTerzi(), '2026-11-03', '2026-11-03')
+  assert.equal(s.venduto, 10)
+  assert.equal(s.incassato, 10)
+})

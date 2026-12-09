@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, pronto, salva, elimina, azione, fotoUrl } from '../store'
+import { db, pronto, salva, elimina, azione, fotoUrl, nomeUtente } from '../store'
 import { me } from '../session'
 import { margineProdotto, fabbisogno, tempoMisurato, euro, num } from '../logic/calcoli'
 import { ridimensiona } from '../media'
@@ -24,7 +24,7 @@ const err = (e) => notify(e.message, 'err')
 // ---------- Prodotti
 const prodotti = computed(() => [...db.Prodotti].sort((a, b) => attivo(b) - attivo(a) || a.nome.localeCompare(b.nome, 'it'))
   .map((p) => ({ ...p, m: margineProdotto(p, db) })))
-const pf = reactive({ aperto: false, id: '', nome: '', prezzo: '', tempo_min: '', descrizione: '', pubblico: true, attivo: true })
+const pf = reactive({ aperto: false, id: '', nome: '', prezzo: '', tempo_min: '', descrizione: '', pubblico: true, attivo: true, proprietario: '' })
 const varianti = computed(() => db.Varianti.filter((v) => v.prodotto_id === pf.id))
 const materialiP = computed(() => db.ProdottiMateriali.filter((x) => x.prodotto_id === pf.id))
 const margine = computed(() => (pf.id ? margineProdotto({ id: pf.id, prezzo: pf.prezzo }, db) : null))
@@ -43,13 +43,13 @@ const nm = reactive({ materiale_id: '', quantita: 1 })
 
 function apriProdotto(p) {
   Object.assign(pf, p
-    ? { aperto: true, id: p.id, nome: p.nome, prezzo: p.prezzo ?? '', tempo_min: p.tempo_min ?? '', descrizione: p.descrizione || '', pubblico: p.pubblico === true || p.pubblico === 'TRUE', attivo: attivo(p) }
-    : { aperto: true, id: '', nome: '', prezzo: '', tempo_min: '', descrizione: '', pubblico: true, attivo: true })
+    ? { aperto: true, id: p.id, nome: p.nome, prezzo: p.prezzo ?? '', tempo_min: p.tempo_min ?? '', descrizione: p.descrizione || '', pubblico: p.pubblico === true || p.pubblico === 'TRUE', attivo: attivo(p), proprietario: p.proprietario || '' }
+    : { aperto: true, id: '', nome: '', prezzo: '', tempo_min: '', descrizione: '', pubblico: true, attivo: true, proprietario: '' })
 }
 async function salvaProdotto() {
   occupato.value = true
   try {
-    const o = await salva('prodotto', { id: pf.id || undefined, nome: pf.nome, prezzo: pf.prezzo, tempo_min: pf.tempo_min, descrizione: pf.descrizione, pubblico: pf.pubblico, attivo: pf.attivo })
+    const o = await salva('prodotto', { id: pf.id || undefined, nome: pf.nome, prezzo: pf.prezzo, tempo_min: pf.tempo_min, descrizione: pf.descrizione, pubblico: pf.pubblico, attivo: pf.attivo, proprietario: pf.proprietario })
     notify(pf.id ? 'Prodotto aggiornato' : 'Prodotto creato: ora puoi aggiungere foto, varianti e materiali')
     pf.id = o.id
   } catch (e) { err(e) } finally { occupato.value = false }
@@ -134,6 +134,7 @@ async function spunta(d) { try { await salva('dacomprare', { id: d.id, fatto: !f
             <span class="row-main"><strong>{{ p.nome }}</strong>
               <small>{{ p.m.prezzo == null ? 'Prezzo da definire' : euro(p.m.prezzo) }}<template v-if="p.m.prezzo != null"> &middot; margine {{ euro(p.m.margine) }}{{ p.m.completo ? '' : ' (costi incompleti)' }}</template></small>
             </span>
+            <span v-if="p.proprietario" class="badge">di {{ nomeUtente(p.proprietario) }}</span>
             <span v-if="!attivo(p)" class="badge off">Disattivato</span>
           </button>
         </li>
@@ -185,6 +186,10 @@ async function spunta(d) { try { await salva('dacomprare', { id: d.id, fatto: !f
       </div>
       <small v-if="pf.id && tempoMisurato(pf.id, db).ordini" class="muted">Misurato sugli ordini: {{ tempoMisurato(pf.id, db).perPezzo }} min a pezzo ({{ tempoMisurato(pf.id, db).ordini }} ordini). Nei calcoli vale questo.</small>
       <label class="field"><span>Descrizione (per il catalogo)</span><textarea v-model="pf.descrizione" rows="2"></textarea></label>
+      <label class="field"><span>Di chi &egrave;</span>
+        <select v-model="pf.proprietario"><option value="">Menta Peperita</option><option v-for="u in db.Utenti" :key="u.id" :value="u.id">{{ u.nome }}</option></select>
+        <small class="muted">Se &egrave; di un&rsquo;altra persona, i soldi incassati non entrano nella cassa di Menta Peperita: restano da dare a lei.</small>
+      </label>
       <label class="check"><input v-model="pf.pubblico" type="checkbox"> Mostra nel catalogo pubblico</label>
       <label class="check"><input v-model="pf.attivo" type="checkbox"> Attivo (si pu&ograve; ordinare)</label>
       <button class="btn full" :disabled="occupato || !pf.nome.trim()" @click="salvaProdotto">Salva</button>
