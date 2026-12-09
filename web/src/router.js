@@ -4,12 +4,12 @@ import { createRouter, createWebHistory } from 'vue-router'
 export const sezioni = [
   { path: '/ordini', nome: 'Ordini', icona: 'ordini', principale: true },
   { path: '/prodotti', nome: 'Prodotti', icona: 'prodotti', principale: true },
-  { path: '/cassa', nome: 'Cassa', icona: 'cassa', principale: true },
   { path: '/mercatini', nome: 'Mercatini', icona: 'mercatini', principale: true },
   { path: '/spese', nome: 'Spese', icona: 'spese' },
   { path: '/statistiche', nome: 'Statistiche', icona: 'statistiche' },
   { path: '/utenti', nome: 'Utenti', icona: 'utenti' },
   { path: '/attivita', nome: 'Attivit\u00e0', icona: 'attivita' },
+  { path: '/cassa', nome: 'Cassa', icona: 'cassa' },
   { path: '/impostazioni', nome: 'Impostazioni', icona: 'impostazioni' }
 ]
 
