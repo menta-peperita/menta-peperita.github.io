@@ -1,7 +1,7 @@
 <script setup>
 import { ref, reactive, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { db, pronto, azione, salva, elimina, nomeProdotto, nomeUtente, fotoUrl } from '../store'
+import { db, pronto, azione, azioneLeggera, patchOrdine, salva, elimina, nomeProdotto, nomeUtente, fotoUrl } from '../store'
 import { me } from '../session'
 import { call } from '../api'
 import { riepilogoOrdine, euro, fmtData, oggi, telefonoWa, testoMessaggio } from '../logic/calcoli'
@@ -38,15 +38,17 @@ function apriTempo(dopo = '') {
 async function salvaTempo(minuti) {
   const tot = minuti != null ? minuti : (Number(tempo.ore) || 0) * 60 + (Number(tempo.minuti) || 0)
   tempo.aperto = false
-  try { await azione('ordine.tempo', { id, tempo_min: tot || '' }); if (tot) notify('Tempo registrato: ' + fmtTempo(tot)) } catch (e) { notify(e.message, 'err') }
+  const prima = o.value.tempo_min
+  patchOrdine(id, { tempo_min: tot || '' })
+  try { await azioneLeggera('ordine.tempo', { id, tempo_min: tot || '' }); if (tot) notify('Tempo registrato: ' + fmtTempo(tot)) } catch (e) { patchOrdine(id, { tempo_min: prima }); notify(e.message, 'err') }
 }
 async function cambiaStato(stato) {
   if (stato === o.value.stato) return
   if (stato === 'pronto' && !Number(o.value.tempo_min)) apriTempo()
-  const prima = o.value.stato
-  o.value.stato = stato
+  const prima = { stato: o.value.stato, consegnato_il: o.value.consegnato_il }
+  patchOrdine(id, { stato, consegnato_il: stato === 'consegnato' ? oggi() : '' })
   occupato.value = true
-  try { await azione('ordine.stato', { id, stato }); notify('Stato: ' + STATI[stato].label) } catch (e) { o.value.stato = prima; notify(e.message, 'err') } finally { occupato.value = false }
+  try { await azioneLeggera('ordine.stato', { id, stato }); notify('Stato: ' + STATI[stato].label) } catch (e) { patchOrdine(id, prima); notify(e.message, 'err') } finally { occupato.value = false }
 }
 
 // ---- pagamento

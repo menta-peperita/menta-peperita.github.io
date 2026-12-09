@@ -284,3 +284,5 @@ body { background: var(--bg); color: var(--ink); transition: background-color va
 .card, .tile, .sheet, .seg button:not([aria-pressed="true"]), .chip { background-color: var(--surface); }
 .login img, .catalogo header img, .empty img { border-radius: 24px; }
 .avanza-stato { margin-top: 6px; }
+
+.topbar-az { display: flex; align-items: center; gap: 10px; }

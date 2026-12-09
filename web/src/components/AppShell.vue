@@ -37,7 +37,10 @@ onMounted(() => (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(pre
 
     <header class="topbar">
       <RouterLink to="/ordini" class="logo small">Menta P<span class="mirror"><span class="sway">E</span></span>perita</RouterLink>
-      <RouterLink to="/utenti" class="avatar" :aria-label="'Utente ' + me.nome">{{ iniziali(me.nome) }}</RouterLink>
+      <div class="topbar-az">
+        <RouterLink to="/impostazioni" class="icon-btn" aria-label="Impostazioni"><Icona nome="impostazioni" /></RouterLink>
+        <RouterLink to="/utenti" class="avatar" :aria-label="'Utente ' + me.nome">{{ iniziali(me.nome) }}</RouterLink>
+      </div>
     </header>
 
     <main class="content">

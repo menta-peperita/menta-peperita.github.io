@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { db, pronto, azione, nomeProdotto, nomeUtente } from '../store'
+import { db, pronto, azioneLeggera, patchOrdine, nomeProdotto, nomeUtente } from '../store'
 import { riepilogoOrdine, euro, fmtData, oggi } from '../logic/calcoli'
 import { STATI, PAGAMENTI } from '../stati'
 import { notify } from '../toast'
@@ -9,12 +9,14 @@ import Vuoto from '../components/Vuoto.vue'
 import Icona from '../components/Icona.vue'
 
 const avanzando = ref('')
-// Da lavorazione a pronto, da pronto a consegnato: un tap dalla lista, senza aprire l'ordine.
+// Da lavorazione a pronto, da pronto a consegnato: un tap dalla lista. Aggiornamento ottimistico, niente refetch.
 async function avanza(o) {
   const next = o.stato === 'lavorazione' ? 'pronto' : 'consegnato'
+  const prima = { stato: o.stato, consegnato_il: o.consegnato_il }
+  patchOrdine(o.id, { stato: next, consegnato_il: next === 'consegnato' ? oggi() : '' })
   avanzando.value = o.id
-  try { await azione('ordine.stato', { id: o.id, stato: next }); notify('Stato: ' + STATI[next].label) }
-  catch (e) { notify(e.message, 'err') } finally { avanzando.value = '' }
+  try { await azioneLeggera('ordine.stato', { id: o.id, stato: next }); notify('Stato: ' + STATI[next].label) }
+  catch (e) { patchOrdine(o.id, prima); notify(e.message, 'err') } finally { avanzando.value = '' }
 }
 
 const filtro = ref('aperti')

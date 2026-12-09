@@ -62,6 +62,17 @@ export async function azione(nome, payload) {
   return r.risultato
 }
 
+/** Aggiorna uno o piu' campi di un ordine in locale (senza riscaricare il DB). */
+export function patchOrdine(id, campi) {
+  const o = db.Ordini.find((x) => x.id === id)
+  if (o) { Object.assign(o, campi); salvaCache() }
+}
+
+/** Azione leggera: niente refetch del DB, l'esito viene unito in locale da chi chiama. */
+export async function azioneLeggera(nome, payload) {
+  return call(nome, payload, true, { conDati: false })
+}
+
 export const nomeUtente = (id) => (id === 'cassa' ? 'Cassa' : db.Utenti.find((u) => u.id === id)?.nome || id || '')
 export const nomeProdotto = (id) => db.Prodotti.find((p) => p.id === id)?.nome || ''
 export const fotoUrl = (driveId, w = 600) => (driveId ? 'https://drive.google.com/thumbnail?id=' + driveId + '&sz=w' + w : '')
